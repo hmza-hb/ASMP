@@ -1,1 +1,0 @@
-export const APP_LOGO_SRC = "/logo.jpeg";
