@@ -86,12 +86,7 @@ export function HomeHero({
   const countdownPrefix = snapshot.current ? "Ends in" : snapshot.next ? "Starts in" : null;
 
   return (
-    <header
-      className={cn(
-        pagePadX,
-        "relative z-0 shrink-0 overflow-hidden pb-8 pt-[max(1.75rem,calc(env(safe-area-inset-top)+1.35rem))]",
-      )}
-    >
+    <header className={cn(pagePadX, "home-hero-backdrop")}>
       <div
         className="pointer-events-none absolute -right-16 -top-24 size-56 rounded-full bg-white/[0.07] blur-3xl"
         aria-hidden
@@ -101,7 +96,7 @@ export function HomeHero({
         aria-hidden
       />
 
-      <div className="relative flex items-start justify-between gap-3">
+      <div className="home-hero-top">
         <button
           type="button"
           onClick={onOpenProfile}
@@ -117,66 +112,76 @@ export function HomeHero({
           />
         </button>
         <div className="text-right">
-          <p className="text-[22px] font-semibold tabular-nums tracking-tight text-white">
+          <p className="text-[clamp(1.15rem,7.2cqh,1.375rem)] font-semibold tabular-nums tracking-tight text-white">
             {timeLabel}
           </p>
-          <p className="mt-0.5 text-[12px] text-white/45">{dateLabel}</p>
+          <p className="mt-0.5 text-[clamp(0.6875rem,3.4cqh,0.75rem)] text-white/45">{dateLabel}</p>
         </div>
       </div>
 
-      <div className="relative mt-12">
-        <p className="text-[15px] font-medium text-white/55">{greeting(now)}</p>
-        <h1 className="mt-1 text-[clamp(1.75rem,7vw,2.125rem)] font-semibold leading-tight tracking-tight">
+      <div className="home-hero-greeting">
+        <p className="text-[clamp(0.8125rem,4.2cqh,0.9375rem)] font-medium text-white/55">
+          {greeting(now)}
+        </p>
+        <h1 className="mt-[0.4cqh] text-[clamp(1.5rem,8.4cqh,2.125rem)] font-semibold leading-tight tracking-tight">
           {firstName(name)}
         </h1>
         {line ? (
-          <p className="mt-2.5 line-clamp-2 text-[13px] leading-relaxed text-white/50">{line}</p>
+          <p className="mt-[1.2cqh] line-clamp-2 text-[clamp(0.75rem,3.6cqh,0.8125rem)] leading-relaxed text-white/50">
+            {line}
+          </p>
         ) : (
-          <p className="mt-2.5 text-[13px] text-white/40">Complete onboarding to see your section</p>
+          <p className="mt-[1.2cqh] text-[clamp(0.75rem,3.6cqh,0.8125rem)] text-white/40">
+            Complete onboarding to see your section
+          </p>
         )}
       </div>
 
-      <div className="relative mt-8 grid grid-cols-2 gap-2.5">
-        <HeroStatCard
-          label="Today"
-          value={String(snapshot.totalToday)}
-          hint={snapshot.totalToday === 1 ? "class" : "classes"}
-        />
-        <HeroStatCard
-          label={countdownPrefix ?? statusHeadline}
-          value={countdown ?? "—"}
-          hint={statusDetail}
-          accent={Boolean(snapshot.current || snapshot.next)}
-        />
-      </div>
+      <div className="home-hero-cards">
+        <div className="grid grid-cols-2 gap-[clamp(0.5rem,2cqh,0.625rem)]">
+          <HeroStatCard
+            label="Today"
+            value={String(snapshot.totalToday)}
+            hint={snapshot.totalToday === 1 ? "class" : "classes"}
+          />
+          <HeroStatCard
+            label={countdownPrefix ?? statusHeadline}
+            value={countdown ?? "—"}
+            hint={statusDetail}
+            accent={Boolean(snapshot.current || snapshot.next)}
+          />
+        </div>
 
-      {(snapshot.current || snapshot.next) && (
-        <article className="relative mt-3 rounded-[22px] bg-white/[0.08] p-4 ring-1 ring-white/10">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">
-            {statusHeadline}
-          </p>
-          <p className="mt-1 truncate text-[17px] font-semibold tracking-tight">{statusDetail}</p>
-          <p className="mt-1.5 text-[13px] text-white/55">
-            {(snapshot.current ?? snapshot.next)?.course?.code}
-            {(snapshot.current ?? snapshot.next)?.classroom?.name
-              ? ` · ${(snapshot.current ?? snapshot.next)?.classroom?.name}`
-              : ""}
-          </p>
-          <p className="mt-2 text-[13px] font-medium tabular-nums text-white/70">
-            {snapshot.current
-              ? `${formatSlotTime12h(snapshot.current.start_time)} – ${formatSlotTime12h(snapshot.current.end_time)}`
-              : snapshot.next
-                ? `Starts ${formatSlotTime12h(snapshot.next.start_time)}`
-                : null}
-            {countdownPrefix && countdown ? (
-              <span className="text-white/45">
-                {" "}
-                · {countdownPrefix} {countdown}
-              </span>
-            ) : null}
-          </p>
-        </article>
-      )}
+        {(snapshot.current || snapshot.next) && (
+          <article className="home-hero-next">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">
+              {statusHeadline}
+            </p>
+            <p className="mt-0.5 truncate text-[clamp(0.9375rem,4.6cqh,1.0625rem)] font-semibold tracking-tight">
+              {statusDetail}
+            </p>
+            <p className="mt-1 truncate text-[clamp(0.75rem,3.4cqh,0.8125rem)] text-white/55">
+              {(snapshot.current ?? snapshot.next)?.course?.code}
+              {(snapshot.current ?? snapshot.next)?.classroom?.name
+                ? ` · ${(snapshot.current ?? snapshot.next)?.classroom?.name}`
+                : ""}
+            </p>
+            <p className="mt-1 text-[clamp(0.75rem,3.4cqh,0.8125rem)] font-medium tabular-nums text-white/70">
+              {snapshot.current
+                ? `${formatSlotTime12h(snapshot.current.start_time)} – ${formatSlotTime12h(snapshot.current.end_time)}`
+                : snapshot.next
+                  ? `Starts ${formatSlotTime12h(snapshot.next.start_time)}`
+                  : null}
+              {countdownPrefix && countdown ? (
+                <span className="text-white/45">
+                  {" "}
+                  · {countdownPrefix} {countdown}
+                </span>
+              ) : null}
+            </p>
+          </article>
+        )}
+      </div>
     </header>
   );
 }
@@ -195,12 +200,14 @@ function HeroStatCard({
   return (
     <div
       className={cn(
-        "rounded-[20px] px-3.5 py-3.5 ring-1",
+        "rounded-[20px] px-3.5 py-[clamp(0.7rem,3.4cqh,0.9rem)] ring-1",
         accent ? "bg-[#007AFF]/12 ring-[#007AFF]/25" : "bg-white/[0.06] ring-white/10",
       )}
     >
       <p className="text-[11px] font-medium uppercase tracking-wide text-white/45">{label}</p>
-      <p className="mt-1 text-[26px] font-semibold tabular-nums leading-none tracking-tight">{value}</p>
+      <p className="mt-[0.6cqh] text-[clamp(1.35rem,7.2cqh,1.625rem)] font-semibold tabular-nums leading-none tracking-tight">
+        {value}
+      </p>
       <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-white/50">{hint}</p>
     </div>
   );
