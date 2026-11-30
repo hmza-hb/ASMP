@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+:root {
+  --app-max-width: 430px;
+  /* Horizontal page gutter: 20px base, never less than notch/home-indicator insets */
+  --space-page-x: 1.25rem;
+  --space-page-x-loose: 1.5rem;
+  /* Apple HIG minimum touch target */
+  --space-touch: 2.75rem;
+  --background: #f2f2f7;
+  --foreground: #1c1c1e;
+  --card: #ffffff;
+  --muted: #8e8e93;
+  --fill: #e5e5ea;
+  --blue: #007aff;
+  --green: #34c759;
+  --orange: #ff9f0a;
+  --red: #ff3b30;
+  --indigo: #5856d6;
+  --teal: #30b0c7;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-fill: var(--fill);
+  --color-blue: var(--blue);
+  --color-green: var(--green);
+  --color-orange: var(--orange);
+  --color-red: var(--red);
+  --color-indigo: var(--indigo);
+  --color-teal: var(--teal);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI", var(--font-inter), sans-serif;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "kern" 1;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.app-phone {
+  max-width: var(--app-max-width);
+}
+
+.page-pad-x {
+  padding-left: max(var(--space-page-x), env(safe-area-inset-left));
+  padding-right: max(var(--space-page-x), env(safe-area-inset-right));
+}
+
+.page-pad-x-loose {
+  padding-left: max(var(--space-page-x-loose), env(safe-area-inset-left));
+  padding-right: max(var(--space-page-x-loose), env(safe-area-inset-right));
+}
+
+.safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.safe-bottom-stack {
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+.home-full-bleed {
+  margin-left: calc(-1 * max(var(--space-page-x), env(safe-area-inset-left)));
+  margin-right: calc(-1 * max(var(--space-page-x), env(safe-area-inset-right)));
+}
+
+.content-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.content-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.hairline {
+  box-shadow: 0 0.5px 0 rgba(60, 60, 67, 0.18);
+}
+
+.ios-blur {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@keyframes welcome-blob-a {
+  0%,
+  100% {
+    transform: translate(0%, 0%) scale(1);
+  }
+  50% {
+    transform: translate(6%, 4%) scale(1.06);
+  }
+}
+
+@keyframes welcome-blob-b {
+  0%,
+  100% {
+    transform: translate(0%, 0%) scale(1);
+  }
+  50% {
+    transform: translate(-5%, 6%) scale(1.08);
+  }
+}
+
+.welcome-blob-a {
+  animation: welcome-blob-a 14s ease-in-out infinite;
+}
+
+.welcome-blob-b {
+  animation: welcome-blob-b 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-blob-a,
+  .welcome-blob-b {
+    animation: none;
+  }
+}
+
