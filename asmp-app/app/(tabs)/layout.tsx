@@ -11,7 +11,7 @@ export default async function TabsLayout({
 }) {
   const session = await requireSession();
   return (
-    <PhoneFrame innerClassName="relative flex h-dvh max-h-dvh w-full min-h-0 flex-col overflow-hidden">
+    <PhoneFrame innerClassName="relative flex h-full max-h-full w-full min-h-0 flex-col overflow-hidden">
       <TabsChrome role={session.role}>{children}</TabsChrome>
     </PhoneFrame>
   );
