@@ -11,7 +11,7 @@ export function TabPage({ children, className }: { children: ReactNode; classNam
       <div
         className={cn(
           pagePadX,
-          "content-scroll min-h-0 flex-1 w-full max-w-full pt-3",
+          "content-scroll min-h-0 flex-1 w-full max-w-full pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.35rem))]",
           tabBarClearance,
           className,
         )}
