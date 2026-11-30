@@ -1,9 +1,44 @@
 # NUML ASMP
 
-We're building this as a group project to tackle timetable and resource scheduling at NUML. Right now most departments juggle Excel sheets, chat groups, and manual room booking. That works until it doesn't, usually a week before classes start.
+One repo, two Next.js apps, one Supabase project.
 
-ASMP is our attempt to put the important pieces in one system: a department workspace where you set up teachers, courses, sections, and classrooms, then build and publish a weekly timetable. We store everything in Postgres (Supabase) so we can add student or teacher apps later without copying data by hand.
+| App | Folder | Port | Who |
+| --- | --- | --- | --- |
+| Admin | [`admin/`](admin/) | 3000 | HoDs and department staff |
+| Student / teacher PWA | [`asmp-app/`](asmp-app/) | 3001 | Students and teachers |
 
-This repository is the admin side, built with Next.js. HoDs and department staff are the main users. Campus and program setup (e.g. Lahore, Computer Science) happens through onboarding; from there you manage invites for teachers, edit courses, place sections on the grid, and publish a timetable when it's ready. Events and scheduling requests sit in the same workspace so changes don't live in a separate notebook.
+Schema, migrations, and seeds live in [`admin/supabase/`](admin/supabase/). Both apps talk to the same Postgres.
 
-Auth and deployment are still in progress. The goal for us is a tool NUML can actually use, not a demo that dies after the semester.
+## Local setup
+
+```bash
+cp admin/.env.example admin/.env.local
+cp asmp-app/.env.example asmp-app/.env.local
+```
+
+Put the same `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in both. Then:
+
+```bash
+npm install --prefix admin
+npm install --prefix asmp-app
+
+npm run dev:admin   # http://localhost:3000
+npm run dev:app     # http://localhost:3001
+```
+
+## Production
+
+Deploy each folder as its own Vercel (or similar) project:
+
+- Admin: **Root Directory** `admin`, env `NEXT_PUBLIC_SUPABASE_*` and `NEXT_PUBLIC_APP_URL` (public admin origin).
+- PWA: **Root Directory** `asmp-app`, same Supabase keys, `NEXT_PUBLIC_APP_URL` (public PWA origin, also in Supabase Auth redirect URLs).
+
+```bash
+npm run build
+```
+
+builds both apps.
+
+## Schema
+
+Run SQL in the Supabase editor in order under `admin/supabase/migrations/`, then optional seeds such as `admin/supabase/seeds/dev_lahore_cs_spring_2026.sql`.
