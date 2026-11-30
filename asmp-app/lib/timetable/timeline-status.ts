@@ -46,7 +46,7 @@ export function buildTimelineEntries(
   const now = options.now ?? new Date();
   const currentMin = nowMinutes(now);
 
-  const raw = slots.map((slot) => {
+  const raw: TimelineEntry[] = slots.map((slot) => {
     const start = parseMinutes(slot.start);
     const end = parseMinutes(slot.end);
     const classItem = findClassForSlot(slot, sortedClasses);
