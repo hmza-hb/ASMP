@@ -1,14 +1,9 @@
-import { NUML_CAMPUSES } from "@/lib/data/campuses";
 import { DEPARTMENT_MASTER } from "@/lib/data/departments";
-
-const CAMPUS_CODE: Record<string, string> = Object.fromEntries(
-  NUML_CAMPUSES.map((item) => [item.city, item.code]),
-);
 
 export function campusShortCode(city: string | null | undefined) {
   const key = (city ?? "").trim();
   if (!key) return "";
-  return CAMPUS_CODE[key] ?? key.toLowerCase().slice(0, 3);
+  return key.toLowerCase().slice(0, 3);
 }
 
 export function programShortCode(input: {
