@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { AppProviders } from "@/components/providers";
+import { PwaChrome } from "@/components/pwa-chrome";
 import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   applicationName: "ASMP",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "ASMP",
   },
   icons: {
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F2F2F7",
+  themeColor: "#141416",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -44,8 +45,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-background font-sans text-foreground">
+      <body className="h-full overflow-hidden bg-[#141416] font-sans text-foreground">
         <AppProviders>
+          <PwaChrome />
           <PwaRegister />
           {children}
         </AppProviders>

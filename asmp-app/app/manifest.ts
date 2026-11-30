@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#F2F2F7",
-    theme_color: "#F2F2F7",
+    background_color: "#141416",
+    theme_color: "#141416",
     icons: [
       {
         src: "/numl-logo.jpeg",

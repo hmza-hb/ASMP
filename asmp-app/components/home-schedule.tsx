@@ -46,12 +46,7 @@ export function HomeSchedule({
     <div
       ref={containerRef}
       className="home-schedule-root relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#141416] text-white"
-      style={
-        {
-          "--sheet-peek": String(SHEET_PEEK_RATIO),
-          "--sheet-progress": "0",
-        } as CSSProperties
-      }
+      style={{ "--sheet-peek": String(SHEET_PEEK_RATIO) } as CSSProperties}
     >
       <HomeHero
         name={name}

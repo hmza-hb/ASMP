@@ -42,7 +42,7 @@
 
 html,
 body {
-  min-height: 100%;
+  height: 100%;
   background: var(--background);
   color: var(--foreground);
 }
@@ -51,6 +51,22 @@ body {
   font-family: var(--font-sans);
   font-feature-settings: "kern" 1;
   text-rendering: optimizeLegibility;
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    max-height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  html {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+  }
 }
 
 button,
@@ -94,6 +110,7 @@ textarea {
 .home-schedule-root {
   --sheet-peek: 0.46;
   --sheet-progress: 0;
+  overscroll-behavior: none;
 }
 
 .home-schedule-root[data-sheet-cover="full"] .home-hero-backdrop {
@@ -113,6 +130,7 @@ textarea {
   background: #141416;
   container-type: size;
   container-name: home-hero;
+  touch-action: none;
   padding-top: max(0.9rem, calc(env(safe-area-inset-top) + 0.7rem));
   padding-bottom: clamp(1.15rem, 5.5cqh, 1.85rem);
   opacity: calc(1 - min(var(--sheet-progress) * 1.12, 1));

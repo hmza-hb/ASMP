@@ -1,8 +1,9 @@
 /** Tailwind class groups for consistent phone-first layout (430px app width, iOS safe areas). */
-export const phoneOuter = "min-h-dvh w-full md:bg-[#e8e8ed] md:py-5";
+export const phoneOuter =
+  "h-full max-h-full w-full overflow-hidden md:h-auto md:min-h-full md:overflow-visible md:bg-[#e8e8ed] md:py-5";
 
 export const phoneInner =
-  "app-phone relative mx-auto w-full min-h-dvh bg-background md:min-h-[min(860px,calc(100dvh-40px))] md:overflow-hidden md:rounded-[36px] md:shadow-[0_20px_70px_rgba(0,0,0,0.18)]";
+  "app-phone relative mx-auto flex h-full min-h-0 w-full flex-col overflow-hidden bg-background md:h-auto md:min-h-[min(860px,calc(100dvh-40px))] md:rounded-[36px] md:shadow-[0_20px_70px_rgba(0,0,0,0.18)]";
 
 export const pagePadX = "page-pad-x";
 

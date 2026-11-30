@@ -47,6 +47,7 @@ export function ScheduleSheet({
 
   const dragging = useRef(false);
   const pending = useRef(false);
+  const animating = useRef(false);
   const dragStartY = useRef(0);
   const dragStartOffset = useRef(0);
   const dragMoved = useRef(false);
@@ -98,15 +99,20 @@ export function ScheduleSheet({
 
   const animateTo = useCallback(
     (next: Snap) => {
-      const target = next === "expanded" ? 0 : peekOffset;
+      const peek = peekOffsetRef.current;
+      const target = next === "expanded" ? 0 : peek;
       setSnap(next);
       snapRef.current = next;
       if (next === "collapsed" && scrollRef.current) {
         scrollRef.current.scrollTop = 0;
       }
-      void animate(offsetY, target, SPRING);
+      animating.current = true;
+      void animate(offsetY, target, SPRING).then(() => {
+        animating.current = false;
+        syncSheetProgress(offsetY.get());
+      });
     },
-    [offsetY, peekOffset],
+    [offsetY, syncSheetProgress],
   );
 
   const canDrag = useCallback(() => {
@@ -219,8 +225,28 @@ export function ScheduleSheet({
   const handleDrag = bindDrag({ toggleOnTap: true, fromHandle: true });
   const bodyDrag = bindDrag({ toggleOnTap: false, fromHandle: false });
 
+  useEffect(() => {
+    const onWindowUp = () => {
+      if (pending.current) pending.current = false;
+      if (!dragging.current) return;
+      endDrag(false);
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (!dragging.current) return;
+      event.preventDefault();
+    };
+    window.addEventListener("pointerup", onWindowUp);
+    window.addEventListener("pointercancel", onWindowUp);
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      window.removeEventListener("pointerup", onWindowUp);
+      window.removeEventListener("pointercancel", onWindowUp);
+      window.removeEventListener("touchmove", onTouchMove);
+    };
+  }, [endDrag]);
+
   useLayoutEffect(() => {
-    if (peekOffset <= 0 || dragging.current) return;
+    if (peekOffset <= 0 || dragging.current || animating.current) return;
     const y = snapRef.current === "expanded" ? 0 : peekOffset;
     offsetY.set(y);
     syncSheetProgress(y);
@@ -235,7 +261,7 @@ export function ScheduleSheet({
         y: ready ? offsetY : 0,
       }}
       className={cn(
-        "absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden bg-[#f5f5f7] text-foreground shadow-[0_-16px_48px_rgba(0,0,0,0.35)] will-change-transform",
+        "absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden overscroll-none bg-[#f5f5f7] text-foreground shadow-[0_-16px_48px_rgba(0,0,0,0.35)] will-change-transform",
         expanded ? "rounded-t-[12px]" : "rounded-t-[28px]",
         !expanded && "touch-none",
         className,

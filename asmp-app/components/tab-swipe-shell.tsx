@@ -64,7 +64,7 @@ export function TabSwipeShell({
 
   return (
     <div
-      className={cn("relative min-h-0 w-full min-w-0 flex-1 overflow-hidden touch-pan-y", className)}
+      className={cn("relative min-h-0 w-full min-w-0 flex-1 overflow-hidden", className)}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >

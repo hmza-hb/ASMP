@@ -88,7 +88,7 @@ export function MeScreen({
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
-      <div className={cn(pagePadX, "content-scroll min-h-0 flex-1 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))]")}>
+      <div className={cn(pagePadX, "content-scroll min-h-0 flex-1 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.35rem))] pb-[calc(6.5rem+env(safe-area-inset-bottom))]")}>
         <header className="safe-top pb-2 pt-1">
           <p className="text-center text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">
             Me
