@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { DayTimeline } from "@/components/day-timeline";
 import { HomeHero } from "@/components/home-hero";
 import { ProfileDrawer, type ProfileDrawerUser } from "@/components/profile-drawer";
-import { ScheduleSheet } from "@/components/schedule-sheet";
+import { ScheduleSheet, SHEET_PEEK_RATIO } from "@/components/schedule-sheet";
 import { WeekDayFilter } from "@/components/week-day-filter";
 import type { ClassView } from "@/lib/db/timetable";
 import { DEFAULT_GRID, type ScheduleGridConfig } from "@/lib/timetable/grid";
@@ -45,7 +45,13 @@ export function HomeSchedule({
   return (
     <div
       ref={containerRef}
-      className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#141416] text-white"
+      className="home-schedule-root relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#141416] text-white"
+      style={
+        {
+          "--sheet-peek": String(SHEET_PEEK_RATIO),
+          "--sheet-progress": "0",
+        } as CSSProperties
+      }
     >
       <HomeHero
         name={name}
