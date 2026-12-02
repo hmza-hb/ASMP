@@ -34,6 +34,7 @@ export function TabSwipeShell({
   const onTouchStart = (event: TouchEvent) => {
     const idx = tabs.indexOf(viewPath);
     if (idx < 0) return;
+    if ((event.target as HTMLElement | null)?.closest?.("[data-no-tab-swipe]")) return;
     const t = event.touches[0];
     if (!t) return;
     touchStart.current = { x: t.clientX, y: t.clientY };
