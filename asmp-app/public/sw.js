@@ -1,9 +1,14 @@
-const CACHE = "asmp-app-v5";
+const CACHE = "asmp-app-v7";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      cache.addAll(["/", "/numl-logo.jpeg", "/manifest.webmanifest"]),
+      cache.addAll([
+        "/",
+        "/pwa-icon-192.png",
+        "/pwa-icon-512.png",
+        "/manifest.webmanifest",
+      ]),
     ),
   );
   self.skipWaiting();

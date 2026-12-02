@@ -101,6 +101,20 @@ textarea {
   padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
 }
 
+.map-room-active {
+  animation: map-room-pulse 1.6s ease-out infinite;
+}
+
+@keyframes map-room-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(0 122 255 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(0 122 255 / 0);
+  }
+}
+
 .home-full-bleed {
   margin-left: calc(-1 * max(var(--space-page-x), env(safe-area-inset-left)));
   margin-right: calc(-1 * max(var(--space-page-x), env(safe-area-inset-right)));

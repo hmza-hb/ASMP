@@ -1,73 +1,290 @@
-const BUILDINGS = [
-  { id: "academic", label: "Academic Block", x: 38, y: 78, w: 140, h: 88 },
-  { id: "cs", label: "CS / Labs", x: 200, y: 64, w: 118, h: 70 },
-  { id: "library", label: "Library", x: 78, y: 190, w: 100, h: 62 },
-  { id: "admin", label: "Admin", x: 210, y: 176, w: 92, h: 56 },
-  { id: "cafe", label: "Cafeteria", x: 48, y: 292, w: 110, h: 52 },
-  { id: "auditorium", label: "Auditorium", x: 188, y: 270, w: 132, h: 70 },
-  { id: "ground", label: "Ground", x: 48, y: 370, w: 272, h: 86 },
-] as const;
+"use client";
+
+import { Minus, Plus, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CAMPUS_FLOORS,
+  floorById,
+  matchMapLocation,
+  searchMapRooms,
+  type FloorId,
+  type MapRoom,
+} from "@/lib/campus-floors";
+import { cn } from "@/lib/utils";
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 2.6;
+const ZOOM_STEP = 0.8;
+
+export type NextClassPin = {
+  kind: "now" | "next";
+  course: string;
+  room: string;
+  time: string;
+};
 
 export function CampusMap({
-  highlight,
+  queryRoom,
+  queryBuilding,
+  queryFloor,
+  nextClass,
 }: {
-  highlight?: string | null;
+  queryRoom?: string | null;
+  queryBuilding?: string | null;
+  queryFloor?: string | null;
+  nextClass?: NextClassPin | null;
 }) {
-  const active = (highlight ?? "").toLowerCase();
+  const matched = useMemo(
+    () => matchMapLocation({ name: queryRoom, building: queryBuilding, floor: queryFloor }),
+    [queryRoom, queryBuilding, queryFloor],
+  );
+
+  const [floorId, setFloorId] = useState<FloorId>(matched?.floorId ?? "ground");
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(matched?.roomId ?? null);
+  const [zoom, setZoom] = useState(1);
+  const [query, setQuery] = useState("");
+
+  const floor = floorById(floorId);
+  const hits = useMemo(() => searchMapRooms(query), [query]);
+  const active = floor.rooms.find((room) => room.id === activeRoomId) ?? null;
+
+  function goTo(nextFloor: FloorId, roomId: string | null) {
+    setFloorId(nextFloor);
+    setActiveRoomId(roomId);
+    setQuery("");
+  }
+
+  function bumpZoom(delta: number) {
+    setZoom((value) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((value + delta) * 10) / 10)));
+  }
+
   return (
-    <div className="overflow-hidden rounded-[28px] bg-[#e7f0e4] ring-1 ring-black/5">
-      <svg viewBox="0 0 360 490" className="h-auto w-full" role="img" aria-label="NUML campus map">
-        <rect width="360" height="490" fill="#d7e6d2" />
-        <path d="M20 40h320v430H20z" fill="#cfe0c9" />
-        <path d="M24 210h312" stroke="#b7c9b1" strokeWidth="18" />
-        <path d="M170 48v400" stroke="#b7c9b1" strokeWidth="14" />
-        <circle cx="176" cy="218" r="22" fill="#c5d8bf" />
-        <text x="176" y="24" textAnchor="middle" fontSize="12" fill="#3d4d3a" fontFamily="system-ui">
-          NUML campus
-        </text>
-        {BUILDINGS.map((building) => {
-          const on =
-            active.length > 0 &&
-            (building.label.toLowerCase().includes(active) ||
-              building.id.includes(active) ||
-              active.includes(building.id));
-          return (
-            <g key={building.id}>
-              <rect
-                x={building.x}
-                y={building.y}
-                width={building.w}
-                height={building.h}
-                rx="16"
-                fill={on ? "#007AFF" : "#f7faf6"}
-                stroke={on ? "#0055c4" : "#8aa184"}
-              />
-              <text
-                x={building.x + building.w / 2}
-                y={building.y + building.h / 2 + 4}
-                textAnchor="middle"
-                fontSize="11"
-                fontFamily="system-ui"
-                fill={on ? "white" : "#243022"}
+    <div className="space-y-3">
+      {nextClass ? (
+        <button
+          type="button"
+          onClick={() => matched && goTo(matched.floorId, matched.roomId)}
+          className="flex w-full min-h-[var(--space-touch)] items-center justify-between gap-3 rounded-[22px] bg-[#141416] px-4 py-3 text-left text-white"
+        >
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-white/50">
+              {nextClass.kind === "now" ? "In class now" : "Next class"}
+            </p>
+            <p className="truncate text-[16px] font-semibold">{nextClass.course}</p>
+            <p className="truncate text-[13px] text-white/60">
+              {nextClass.room}
+              {matched ? ` · ${floorById(matched.floorId).title}` : ""}
+            </p>
+          </div>
+          <span className="shrink-0 text-[13px] font-medium tabular-nums text-white/70">{nextClass.time}</span>
+        </button>
+      ) : null}
+
+      <label className="flex min-h-[var(--space-touch)] items-center gap-2 rounded-full bg-white px-4 ring-1 ring-black/[0.06]">
+        <Search className="size-4 shrink-0 text-muted" strokeWidth={2} />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Find a room — 29, CS Lab, cafe…"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[16px] outline-none placeholder:text-muted"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+      </label>
+
+      {query.trim() && hits.length > 0 ? (
+        <ul className="overflow-hidden rounded-[22px] bg-white ring-1 ring-black/[0.05]">
+          {hits.map((hit) => (
+            <li key={hit.room.id}>
+              <button
+                type="button"
+                onClick={() => goTo(hit.floor.id, hit.room.id)}
+                className="flex min-h-[var(--space-touch)] w-full items-center justify-between gap-3 px-4 py-2 text-left active:bg-fill"
               >
-                {building.label}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+                <span className="text-[15px] font-medium">{hit.room.label}</span>
+                <span className="text-[13px] text-muted">{hit.floor.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {query.trim() && hits.length === 0 ? (
+        <p className="px-1 text-[14px] text-muted">No room matches that search.</p>
+      ) : null}
+
+      <div
+        data-no-tab-swipe
+        className="-mx-[max(var(--space-page-x),env(safe-area-inset-left))] overflow-x-auto px-[max(var(--space-page-x),env(safe-area-inset-left))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <div className="flex w-max gap-1.5 pr-4">
+          {CAMPUS_FLOORS.map((item) => {
+            const on = item.id === floorId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setFloorId(item.id);
+                  if (matched?.floorId !== item.id) setActiveRoomId(null);
+                  else setActiveRoomId(matched.roomId);
+                }}
+                className={cn(
+                  "flex min-h-[40px] min-w-[46px] items-center justify-center rounded-full px-3.5 text-[14px] font-semibold",
+                  on ? "bg-[#141416] text-white" : "bg-white text-muted ring-1 ring-black/[0.05]",
+                )}
+              >
+                {item.chip}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <FloorCanvas
+        floorId={floor.id}
+        src={floor.src}
+        title={floor.title}
+        rooms={floor.rooms}
+        activeRoomId={activeRoomId}
+        zoom={zoom}
+        onZoom={setZoom}
+        onSelectRoom={setActiveRoomId}
+      />
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[17px] font-semibold tracking-tight">{floor.title}</p>
+          <p className="text-[13px] text-muted">{active ? roomMeta(active) : floor.blurb}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => bumpZoom(-ZOOM_STEP)}
+            disabled={zoom <= ZOOM_MIN}
+            className="grid size-10 place-items-center rounded-full bg-white text-foreground ring-1 ring-black/[0.06] disabled:opacity-30"
+            aria-label="Zoom out"
+          >
+            <Minus className="size-4" strokeWidth={2.2} />
+          </button>
+          <button
+            type="button"
+            onClick={() => bumpZoom(ZOOM_STEP)}
+            disabled={zoom >= ZOOM_MAX}
+            className="grid size-10 place-items-center rounded-full bg-white text-foreground ring-1 ring-black/[0.06] disabled:opacity-30"
+            aria-label="Zoom in"
+          >
+            <Plus className="size-4" strokeWidth={2.2} />
+          </button>
+        </div>
+      </div>
+
+      <ul className="overflow-hidden rounded-[22px] bg-white ring-1 ring-black/[0.05]">
+        {floor.rooms
+          .filter((item) => item.kind !== "amenity")
+          .map((item) => {
+            const on = item.id === activeRoomId;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => setActiveRoomId(item.id)}
+                  className={cn(
+                    "flex min-h-[var(--space-touch)] w-full items-center justify-between gap-3 px-4 py-2 text-left",
+                    on ? "bg-blue/10" : "active:bg-fill",
+                  )}
+                >
+                  <span className={cn("text-[15px] font-medium", on && "text-blue")}>{item.label}</span>
+                  <span className="text-[13px] text-muted">
+                    {item.kind === "lab" ? "Lab" : item.kind === "office" ? "Office" : "Room"}
+                    {item.capacity ? ` · ${item.capacity}` : ""}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+      </ul>
     </div>
   );
 }
 
-export function matchBuilding(name?: string | null) {
-  if (!name) return null;
-  const value = name.toLowerCase();
-  if (value.includes("lab") || value.includes("cs") || value.includes("computer")) return "cs";
-  if (value.includes("lib")) return "library";
-  if (value.includes("admin")) return "admin";
-  if (value.includes("caf") || value.includes("canteen")) return "cafe";
-  if (value.includes("audit")) return "auditorium";
-  if (value.includes("ground") || value.includes("play")) return "ground";
-  return "academic";
+function roomMeta(room: MapRoom) {
+  const bits = [room.label];
+  if (room.kind === "lab") bits.push("Lab");
+  if (room.capacity) bits.push(`${room.capacity} seats`);
+  return bits.join(" · ");
+}
+
+function FloorCanvas({
+  floorId,
+  src,
+  title,
+  rooms,
+  activeRoomId,
+  zoom,
+  onZoom,
+  onSelectRoom,
+}: {
+  floorId: FloorId;
+  src: string;
+  title: string;
+  rooms: MapRoom[];
+  activeRoomId: string | null;
+  zoom: number;
+  onZoom: (value: number) => void;
+  onSelectRoom: (id: string) => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const lastTap = useRef(0);
+
+  useEffect(() => {
+    const node = scrollerRef.current?.querySelector<HTMLElement>("[data-active-room]");
+    node?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+  }, [floorId, activeRoomId]);
+
+  return (
+    <div
+      ref={scrollerRef}
+      data-no-tab-swipe
+      className="max-h-[min(52dvh,420px)] overflow-auto overscroll-contain rounded-[22px] bg-white ring-1 ring-black/[0.05]"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("[data-room-id]")) return;
+        const now = Date.now();
+        if (now - lastTap.current < 280) onZoom(zoom > 1 ? 1 : 1.8);
+        lastTap.current = now;
+      }}
+    >
+      <div className="relative" style={{ width: `${zoom * 100}%` }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={`${title} plan`} draggable={false} className="block h-auto w-full select-none" />
+        {rooms.map((room) => {
+          const on = room.id === activeRoomId;
+          return (
+            <button
+              key={room.id}
+              type="button"
+              data-room-id={room.id}
+              data-active-room={on ? "" : undefined}
+              aria-label={room.label}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSelectRoom(room.id);
+              }}
+              className={cn(
+                "absolute rounded-[4px]",
+                on ? "map-room-active bg-blue/25 ring-2 ring-blue" : "bg-transparent",
+              )}
+              style={{
+                left: `${room.box.x}%`,
+                top: `${room.box.y}%`,
+                width: `${room.box.w}%`,
+                height: `${room.box.h}%`,
+              }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
 }
