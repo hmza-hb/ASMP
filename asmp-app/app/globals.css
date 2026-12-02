@@ -108,7 +108,7 @@ textarea {
 }
 
 .home-schedule-root {
-  --sheet-peek: 0.46;
+  --sheet-peek: 0.48;
   --sheet-progress: 0;
   overscroll-behavior: none;
 }
@@ -132,7 +132,7 @@ textarea {
   container-name: home-hero;
   touch-action: none;
   padding-top: max(0.9rem, calc(env(safe-area-inset-top) + 0.7rem));
-  padding-bottom: clamp(1.15rem, 5.5cqh, 1.85rem);
+  padding-bottom: clamp(1.35rem, 5cqh, 1.75rem);
   opacity: calc(1 - min(var(--sheet-progress) * 1.12, 1));
   transform: translateY(calc(var(--sheet-progress) * -18px))
     scale(calc(1 - var(--sheet-progress) * 0.035));
@@ -152,30 +152,57 @@ textarea {
 .home-hero-greeting {
   position: relative;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   overflow: hidden;
-  margin-top: clamp(0.55rem, 5.5cqh, 1.75rem);
+  margin-top: clamp(0.45rem, 4.5cqh, 1.35rem);
 }
 
 .home-hero-cards {
   position: relative;
   display: flex;
-  flex-shrink: 0;
+  min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: clamp(0.45rem, 2.2cqh, 0.75rem);
-  margin-top: auto;
-  padding-top: clamp(0.45rem, 3.2cqh, 0.9rem);
+  justify-content: flex-end;
+  gap: clamp(0.4rem, 2cqh, 0.7rem);
+  margin-top: clamp(0.35rem, 2.4cqh, 0.75rem);
 }
 
 .home-hero-next {
-  border-radius: 1.25rem;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: clamp(1rem, 3.5cqh, 1.35rem);
   background: rgb(255 255 255 / 0.08);
-  padding: clamp(0.65rem, 2.8cqh, 0.95rem) 1rem;
+  padding: clamp(0.55rem, 2.6cqh, 0.95rem) clamp(0.85rem, 3.2cqw, 1rem);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
 }
 
-@container home-hero (max-height: 22.5rem) {
+.home-hero-next-accent {
+  background: rgb(0 122 255 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(0 122 255 / 0.22);
+}
+
+.home-hero-next-title {
+  font-size: clamp(0.95rem, 5cqh, 1.125rem);
+}
+
+.home-hero-next-meta,
+.home-hero-next-time {
+  font-size: clamp(0.7rem, 3.2cqh, 0.8125rem);
+}
+
+@container home-hero (max-height: 20rem) {
   .home-hero-next {
+    flex: 0 1 auto;
+    padding-block: 0.5rem;
+  }
+
+  .home-hero-next-meta,
+  .home-hero-next-time {
     display: none;
   }
 }
