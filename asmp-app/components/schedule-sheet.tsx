@@ -15,18 +15,12 @@ import { pagePadX } from "@/lib/mobile-layout";
 
 /** Visible sheet height as a fraction of the home stage when collapsed. Near half, not exact. */
 export const SHEET_PEEK_RATIO = 0.48;
-const FALLBACK_HEIGHT = 360;
-const SPRING = { type: "spring" as const, damping: 32, stiffness: 420, mass: 0.9 };
-const TAP_SLOP = 10;
-const VELOCITY_SNAP = 700;
+const SPRING = { type: "spring" as const, damping: 34, stiffness: 380, mass: 0.85 };
+const TAP_SLOP = 8;
+const VELOCITY_SNAP = 420;
+const COLLAPSE_PULL = 56;
 
 type Snap = "collapsed" | "expanded";
-
-function isInteractiveTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.closest("[data-sheet-handle]")) return false;
-  return Boolean(target.closest("button, a, input, select, textarea, label, [data-sheet-no-drag]"));
-}
 
 export function ScheduleSheet({
   title,
@@ -40,37 +34,38 @@ export function ScheduleSheet({
   containerRef: React.RefObject<HTMLElement | null>;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [containerHeight, setContainerHeight] = useState(0);
+  const [stageH, setStageH] = useState(0);
   const [snap, setSnap] = useState<Snap>("collapsed");
-  const heightPx = useMotionValue(FALLBACK_HEIGHT);
+  const [dragging, setDragging] = useState(false);
+
+  const heightPx = useMotionValue(0);
   const snapRef = useRef<Snap>("collapsed");
-  const expandedRef = useRef(FALLBACK_HEIGHT);
-  const collapsedRef = useRef(FALLBACK_HEIGHT);
-
-  const dragging = useRef(false);
-  const pendingDown = useRef(false);
-  const animating = useRef(false);
+  const originRef = useRef<Snap>("collapsed");
+  const draggingRef = useRef(false);
+  const pendingRef = useRef(false);
+  const animatingRef = useRef(false);
+  const fromHandleRef = useRef(false);
   const dragStartY = useRef(0);
-  const dragStartHeight = useRef(0);
+  const dragStartH = useRef(0);
   const dragMoved = useRef(false);
-  const lastPointerY = useRef(0);
-  const lastPointerTime = useRef(0);
-  const pointerVelocity = useRef(0);
-  const toggleOnRelease = useRef(false);
+  const lastY = useRef(0);
+  const lastT = useRef(0);
+  const velocity = useRef(0);
+  const expandedRef = useRef(0);
+  const collapsedRef = useRef(0);
 
-  const expandedHeight = containerHeight > 0 ? containerHeight : FALLBACK_HEIGHT;
-  const collapsedHeight =
-    containerHeight > 0 ? Math.round(containerHeight * SHEET_PEEK_RATIO) : FALLBACK_HEIGHT;
+  const expandedH = stageH > 0 ? stageH : 0;
+  const collapsedH = stageH > 0 ? Math.round(stageH * SHEET_PEEK_RATIO) : 0;
   const expanded = snap === "expanded";
 
-  expandedRef.current = expandedHeight;
-  collapsedRef.current = collapsedHeight;
+  expandedRef.current = expandedH;
+  collapsedRef.current = collapsedH;
 
   useEffect(() => {
     snapRef.current = snap;
   }, [snap]);
 
-  const syncSheetProgress = useCallback(
+  const syncProgress = useCallback(
     (height: number) => {
       const span = expandedRef.current - collapsedRef.current;
       const node = containerRef.current;
@@ -83,189 +78,205 @@ export function ScheduleSheet({
     [containerRef],
   );
 
-  useMotionValueEvent(heightPx, "change", syncSheetProgress);
+  useMotionValueEvent(heightPx, "change", syncProgress);
 
-  const measureContainer = useCallback(() => {
+  const measure = useCallback(() => {
     const node = containerRef.current;
     if (!node) return;
-    const h = Math.round(node.getBoundingClientRect().height);
-    if (h <= 0) return;
-    setContainerHeight((prev) => (prev === h ? prev : h));
+    const h = Math.round(node.getBoundingClientRect().height || node.clientHeight);
+    if (h > 0) setStageH((prev) => (prev === h ? prev : h));
   }, [containerRef]);
 
   useLayoutEffect(() => {
-    measureContainer();
+    measure();
     const node = containerRef.current;
     if (!node) return;
-    const ro = new ResizeObserver(measureContainer);
+    const ro = new ResizeObserver(measure);
     ro.observe(node);
-    return () => ro.disconnect();
-  }, [containerRef, measureContainer]);
+    window.visualViewport?.addEventListener("resize", measure);
+    const id = window.setTimeout(measure, 50);
+    return () => {
+      ro.disconnect();
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.clearTimeout(id);
+    };
+  }, [measure]);
+
+  useLayoutEffect(() => {
+    if (stageH <= 0 || draggingRef.current || animatingRef.current) return;
+    const target = snapRef.current === "expanded" ? expandedH : collapsedH;
+    heightPx.set(target);
+    syncProgress(target);
+  }, [collapsedH, expandedH, heightPx, stageH, syncProgress]);
 
   const animateTo = useCallback(
     (next: Snap) => {
       const target = next === "expanded" ? expandedRef.current : collapsedRef.current;
+      if (target <= 0) return;
       setSnap(next);
       snapRef.current = next;
-      if (next === "collapsed" && scrollRef.current) {
-        scrollRef.current.scrollTop = 0;
-      }
-      animating.current = true;
+      if (next === "collapsed" && scrollRef.current) scrollRef.current.scrollTop = 0;
+      animatingRef.current = true;
       const playback = animate(heightPx, target, SPRING);
       const settle = () => {
-        animating.current = false;
+        animatingRef.current = false;
         heightPx.set(target);
-        syncSheetProgress(target);
+        syncProgress(target);
       };
-      if (typeof playback.then === "function") {
-        void playback.then(settle, settle);
-      } else {
-        settle();
-      }
+      if (playback && typeof playback.then === "function") void playback.then(settle, settle);
+      else settle();
     },
-    [heightPx, syncSheetProgress],
+    [heightPx, syncProgress],
   );
 
   const startDrag = useCallback(
-    (clientY: number, allowToggle: boolean) => {
+    (clientY: number) => {
       heightPx.stop();
-      animating.current = false;
-      dragging.current = true;
-      pendingDown.current = false;
+      animatingRef.current = false;
+      draggingRef.current = true;
+      pendingRef.current = false;
+      setDragging(true);
+      originRef.current = snapRef.current;
       dragMoved.current = false;
-      toggleOnRelease.current = allowToggle;
       dragStartY.current = clientY;
-      dragStartHeight.current = heightPx.get() || collapsedRef.current;
-      lastPointerY.current = clientY;
-      lastPointerTime.current = performance.now();
-      pointerVelocity.current = 0;
+      const current = heightPx.get();
+      dragStartH.current =
+        current > 0 ? current : snapRef.current === "expanded" ? expandedRef.current : collapsedRef.current;
+      lastY.current = clientY;
+      lastT.current = performance.now();
+      velocity.current = 0;
     },
     [heightPx],
   );
 
   const moveDrag = useCallback(
     (clientY: number) => {
-      if (!dragging.current) return;
+      if (!draggingRef.current) return;
       const now = performance.now();
-      const dt = Math.max(now - lastPointerTime.current, 1);
-      pointerVelocity.current = ((lastPointerY.current - clientY) / dt) * 1000;
-      lastPointerY.current = clientY;
-      lastPointerTime.current = now;
-
+      const dt = Math.max(now - lastT.current, 1);
+      velocity.current = ((lastY.current - clientY) / dt) * 1000;
+      lastY.current = clientY;
+      lastT.current = now;
       const delta = dragStartY.current - clientY;
       if (Math.abs(delta) > TAP_SLOP) dragMoved.current = true;
-      const next = Math.min(
-        expandedRef.current,
-        Math.max(collapsedRef.current, dragStartHeight.current + delta),
-      );
-      heightPx.set(next);
+      const min = collapsedRef.current;
+      const max = Math.max(expandedRef.current, min + 1);
+      heightPx.set(Math.min(max, Math.max(min, dragStartH.current + delta)));
     },
     [heightPx],
   );
 
   const endDrag = useCallback(() => {
-    if (!dragging.current) return;
-    dragging.current = false;
-    pendingDown.current = false;
+    pendingRef.current = false;
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setDragging(false);
 
-    if (toggleOnRelease.current && !dragMoved.current) {
-      animateTo(snapRef.current === "expanded" ? "collapsed" : "expanded");
+    if (!dragMoved.current) {
+      if (fromHandleRef.current) {
+        animateTo(snapRef.current === "expanded" ? "collapsed" : "expanded");
+      }
       return;
     }
 
-    const span = expandedRef.current - collapsedRef.current;
-    const current = heightPx.get();
-    const progress = span > 0 ? (current - collapsedRef.current) / span : 0;
-    const flingExpand = pointerVelocity.current > VELOCITY_SNAP;
-    const flingCollapse = pointerVelocity.current < -VELOCITY_SNAP;
-    let next: Snap = progress >= 0.35 ? "expanded" : "collapsed";
-    if (flingExpand) next = "expanded";
-    if (flingCollapse) next = "collapsed";
+    const span = Math.max(expandedRef.current - collapsedRef.current, 1);
+    const progress = (heightPx.get() - collapsedRef.current) / span;
+    const pulledDown = dragStartH.current - heightPx.get();
+    let next: Snap = progress >= 0.5 ? "expanded" : "collapsed";
+    if (originRef.current === "expanded" && pulledDown > COLLAPSE_PULL) next = "collapsed";
+    if (originRef.current === "collapsed" && progress > 0.12) next = "expanded";
+    if (velocity.current > VELOCITY_SNAP) next = "expanded";
+    if (velocity.current < -VELOCITY_SNAP) next = "collapsed";
     animateTo(next);
   }, [animateTo, heightPx]);
 
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      if (pendingDown.current) {
+  const onPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      fromHandleRef.current = Boolean((event.target as HTMLElement | null)?.closest?.("[data-sheet-handle]"));
+      dragStartY.current = event.clientY;
+      lastY.current = event.clientY;
+      lastT.current = performance.now();
+      dragMoved.current = false;
+      pendingRef.current = true;
+
+      if (fromHandleRef.current) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        startDrag(event.clientY);
+        return;
+      }
+
+      if (snapRef.current === "collapsed") {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        startDrag(event.clientY);
+        return;
+      }
+
+      if ((scrollRef.current?.scrollTop ?? 0) > 0) {
+        pendingRef.current = false;
+      }
+    },
+    [startDrag],
+  );
+
+  const onPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (pendingRef.current && snapRef.current === "expanded" && !fromHandleRef.current) {
         const downward = event.clientY - dragStartY.current;
         if (downward > TAP_SLOP) {
-          startDrag(event.clientY, false);
-        } else if (downward < -TAP_SLOP) {
-          pendingDown.current = false;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          startDrag(event.clientY);
+          return;
         }
+        if (downward < -TAP_SLOP) pendingRef.current = false;
         return;
       }
-      if (!dragging.current) return;
+      if (!draggingRef.current) return;
+      event.preventDefault();
+      moveDrag(event.clientY);
+    },
+    [moveDrag, startDrag],
+  );
+
+  const onPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      endDrag();
+    },
+    [endDrag],
+  );
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      if (!draggingRef.current) return;
       moveDrag(event.clientY);
     };
-    const onUp = () => {
-      if (pendingDown.current) {
-        pendingDown.current = false;
-        return;
-      }
-      if (!dragging.current) return;
-      endDrag();
-    };
-    const onTouchMove = (event: TouchEvent) => {
-      if (!dragging.current) return;
-      event.preventDefault();
-    };
+    const onUp = () => endDrag();
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
-      window.removeEventListener("touchmove", onTouchMove);
     };
-  }, [endDrag, moveDrag, startDrag]);
-
-  const onHandlePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      event.stopPropagation();
-      startDrag(event.clientY, true);
-    },
-    [startDrag],
-  );
-
-  const onBodyPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      if (isInteractiveTarget(event.target)) return;
-
-      if (snapRef.current === "collapsed") {
-        startDrag(event.clientY, false);
-        return;
-      }
-
-      if ((scrollRef.current?.scrollTop ?? 0) > 0) return;
-      pendingDown.current = true;
-      dragStartY.current = event.clientY;
-    },
-    [startDrag],
-  );
-
-  useLayoutEffect(() => {
-    if (containerHeight <= 0 || dragging.current || animating.current) return;
-    const target = snapRef.current === "expanded" ? expandedHeight : collapsedHeight;
-    heightPx.set(target);
-    syncSheetProgress(target);
-  }, [collapsedHeight, containerHeight, expandedHeight, heightPx, syncSheetProgress]);
+  }, [endDrag, moveDrag]);
 
   return (
     <motion.div
-      style={{
-        height: heightPx,
-        minHeight: expanded ? undefined : "calc(var(--sheet-peek) * 100%)",
-      }}
+      style={{ height: collapsedH > 0 ? heightPx : `${SHEET_PEEK_RATIO * 100}%` }}
       className={cn(
         "absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden overscroll-none bg-[#f5f5f7] text-foreground shadow-[0_-16px_48px_rgba(0,0,0,0.35)]",
         expanded ? "rounded-t-[12px]" : "rounded-t-[28px]",
+        (dragging || !expanded) && "touch-none",
         className,
       )}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
       <div
         data-sheet-handle
@@ -274,20 +285,8 @@ export function ScheduleSheet({
           "shrink-0 touch-none select-none",
           expanded ? "pt-[max(10px,env(safe-area-inset-top))]" : "",
         )}
-        onPointerDown={onHandlePointerDown}
       >
-        <div
-          role="button"
-          tabIndex={0}
-          className="flex w-full flex-col items-center gap-2 py-2"
-          aria-label={expanded ? "Collapse schedule" : "Expand schedule to full screen"}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              animateTo(expanded ? "collapsed" : "expanded");
-            }
-          }}
-        >
+        <div className="flex w-full flex-col items-center gap-2 py-2">
           <span className="h-[5px] w-9 rounded-full bg-black/20" />
           <span className="text-[15px] font-medium tracking-tight">{title}</span>
         </div>
@@ -298,11 +297,10 @@ export function ScheduleSheet({
         className={cn(
           pagePadX,
           "min-h-0 flex-1 overscroll-contain pt-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))]",
-          expanded
+          expanded && !dragging
             ? "content-scroll overflow-y-auto overflow-x-hidden"
-            : "overflow-hidden touch-none",
+            : "overflow-hidden",
         )}
-        onPointerDown={onBodyPointerDown}
       >
         {children}
       </div>
