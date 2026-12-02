@@ -1,4 +1,4 @@
-const CACHE = "asmp-app-v8";
+const CACHE = "asmp-app-v9";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

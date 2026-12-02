@@ -182,7 +182,7 @@ export function HomeHero({
           />
           <HeroStatCard
             label={countdownPrefix ?? statusHeadline}
-            value={countdown ?? "—"}
+            value={countdown ?? "-"}
             hint={statusDetail}
             accent={Boolean(snapshot.current || snapshot.next)}
           />

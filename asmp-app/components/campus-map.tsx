@@ -85,7 +85,7 @@ export function CampusMap({
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Find a room — 29, CS Lab, cafe…"
+          placeholder="Find a room: 29, CS Lab, cafe..."
           className="min-w-0 flex-1 bg-transparent py-2.5 text-[16px] outline-none placeholder:text-muted"
           autoCapitalize="off"
           autoCorrect="off"
