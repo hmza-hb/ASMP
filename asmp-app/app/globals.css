@@ -113,9 +113,12 @@ textarea {
 }
 
 .schedule-sheet {
+  height: 100%;
+  will-change: transform;
+}
+
+.schedule-sheet-handle {
   touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .home-schedule-root[data-sheet-cover="full"] .home-hero-backdrop {
