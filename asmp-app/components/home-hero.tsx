@@ -93,7 +93,7 @@ export function HomeHero({
         ? "Nothing on your timetable"
         : null;
   const featuredTime = snapshot.current
-    ? `${formatSlotTime12h(snapshot.current.start_time)} – ${formatSlotTime12h(snapshot.current.end_time)}`
+    ? `${formatSlotTime12h(snapshot.current.start_time)} - ${formatSlotTime12h(snapshot.current.end_time)}`
     : snapshot.next
       ? `Starts ${formatSlotTime12h(snapshot.next.start_time)}`
       : null;
@@ -152,29 +152,21 @@ export function HomeHero({
 
       <div className="home-hero-cards">
         <article className={cn("home-hero-next", (snapshot.current || snapshot.next) && "home-hero-next-accent")}>
-          <p className="text-[clamp(0.625rem,3cqh,0.6875rem)] font-semibold uppercase tracking-wide text-white/40">
+          <p className="home-hero-next-kicker font-semibold uppercase tracking-wide text-white/40">
             {statusHeadline}
           </p>
-          <p className="home-hero-next-title mt-[0.5cqh] truncate font-semibold tracking-tight">
-            {statusDetail}
-          </p>
+          <p className="home-hero-next-title mt-[0.4cqh] font-semibold tracking-tight">{statusDetail}</p>
           {featuredLine ? (
-            <p className="home-hero-next-meta mt-[0.6cqh] truncate text-white/55">{featuredLine}</p>
+            <p className="home-hero-next-meta mt-[0.35cqh] text-white/55">{featuredLine}</p>
           ) : null}
           {featuredTime ? (
-            <p className="home-hero-next-time mt-[0.5cqh] font-medium tabular-nums text-white/70">
+            <p className="home-hero-next-time mt-[0.3cqh] font-medium tabular-nums text-white/70">
               {featuredTime}
-              {countdownPrefix && countdown ? (
-                <span className="text-white/45">
-                  {" "}
-                  · {countdownPrefix} {countdown}
-                </span>
-              ) : null}
             </p>
           ) : null}
         </article>
 
-        <div className="grid grid-cols-2 gap-[clamp(0.45rem,1.8cqh,0.625rem)]">
+        <div className="home-hero-stats">
           <HeroStatCard
             label="Today"
             value={String(snapshot.totalToday)}
@@ -206,15 +198,15 @@ function HeroStatCard({
   return (
     <div
       className={cn(
-        "rounded-[20px] px-3.5 py-[clamp(0.7rem,3.4cqh,0.9rem)] ring-1",
+        "home-hero-stat ring-1",
         accent ? "bg-[#007AFF]/12 ring-[#007AFF]/25" : "bg-white/[0.06] ring-white/10",
       )}
     >
-      <p className="text-[11px] font-medium uppercase tracking-wide text-white/45">{label}</p>
-      <p className="mt-[0.6cqh] text-[clamp(1.35rem,7.2cqh,1.625rem)] font-semibold tabular-nums leading-none tracking-tight">
+      <p className="home-hero-stat-label font-medium uppercase tracking-wide text-white/45">{label}</p>
+      <p className="home-hero-stat-value mt-[0.45cqh] font-semibold tabular-nums leading-none tracking-tight">
         {value}
       </p>
-      <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-white/50">{hint}</p>
+      <p className="home-hero-stat-hint mt-[0.45cqh] text-white/50">{hint}</p>
     </div>
   );
 }
