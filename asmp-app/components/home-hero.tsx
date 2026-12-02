@@ -84,6 +84,19 @@ export function HomeHero({
     : formatCountdown(snapshot.minutesUntilNext);
 
   const countdownPrefix = snapshot.current ? "Ends in" : snapshot.next ? "Starts in" : null;
+  const featured = snapshot.current ?? snapshot.next;
+  const featuredLine = featured
+    ? [featured.course?.code, featured.classroom?.name].filter(Boolean).join(" · ")
+    : snapshot.doneForDay
+      ? `${snapshot.totalToday} ${snapshot.totalToday === 1 ? "class" : "classes"} finished`
+      : snapshot.totalToday === 0
+        ? "Nothing on your timetable"
+        : null;
+  const featuredTime = snapshot.current
+    ? `${formatSlotTime12h(snapshot.current.start_time)} – ${formatSlotTime12h(snapshot.current.end_time)}`
+    : snapshot.next
+      ? `Starts ${formatSlotTime12h(snapshot.next.start_time)}`
+      : null;
 
   return (
     <header className={cn(pagePadX, "home-hero-backdrop")}>
@@ -138,7 +151,30 @@ export function HomeHero({
       </div>
 
       <div className="home-hero-cards">
-        <div className="grid grid-cols-2 gap-[clamp(0.5rem,2cqh,0.625rem)]">
+        <article className={cn("home-hero-next", (snapshot.current || snapshot.next) && "home-hero-next-accent")}>
+          <p className="text-[clamp(0.625rem,3cqh,0.6875rem)] font-semibold uppercase tracking-wide text-white/40">
+            {statusHeadline}
+          </p>
+          <p className="home-hero-next-title mt-[0.5cqh] truncate font-semibold tracking-tight">
+            {statusDetail}
+          </p>
+          {featuredLine ? (
+            <p className="home-hero-next-meta mt-[0.6cqh] truncate text-white/55">{featuredLine}</p>
+          ) : null}
+          {featuredTime ? (
+            <p className="home-hero-next-time mt-[0.5cqh] font-medium tabular-nums text-white/70">
+              {featuredTime}
+              {countdownPrefix && countdown ? (
+                <span className="text-white/45">
+                  {" "}
+                  · {countdownPrefix} {countdown}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </article>
+
+        <div className="grid grid-cols-2 gap-[clamp(0.45rem,1.8cqh,0.625rem)]">
           <HeroStatCard
             label="Today"
             value={String(snapshot.totalToday)}
@@ -151,36 +187,6 @@ export function HomeHero({
             accent={Boolean(snapshot.current || snapshot.next)}
           />
         </div>
-
-        {(snapshot.current || snapshot.next) && (
-          <article className="home-hero-next">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">
-              {statusHeadline}
-            </p>
-            <p className="mt-0.5 truncate text-[clamp(0.9375rem,4.6cqh,1.0625rem)] font-semibold tracking-tight">
-              {statusDetail}
-            </p>
-            <p className="mt-1 truncate text-[clamp(0.75rem,3.4cqh,0.8125rem)] text-white/55">
-              {(snapshot.current ?? snapshot.next)?.course?.code}
-              {(snapshot.current ?? snapshot.next)?.classroom?.name
-                ? ` · ${(snapshot.current ?? snapshot.next)?.classroom?.name}`
-                : ""}
-            </p>
-            <p className="mt-1 text-[clamp(0.75rem,3.4cqh,0.8125rem)] font-medium tabular-nums text-white/70">
-              {snapshot.current
-                ? `${formatSlotTime12h(snapshot.current.start_time)} – ${formatSlotTime12h(snapshot.current.end_time)}`
-                : snapshot.next
-                  ? `Starts ${formatSlotTime12h(snapshot.next.start_time)}`
-                  : null}
-              {countdownPrefix && countdown ? (
-                <span className="text-white/45">
-                  {" "}
-                  · {countdownPrefix} {countdown}
-                </span>
-              ) : null}
-            </p>
-          </article>
-        )}
       </div>
     </header>
   );
