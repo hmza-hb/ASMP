@@ -362,7 +362,7 @@ export type ScheduledClassView = ScheduledClass & {
   course: Pick<Course, "id" | "code" | "title" | "course_type">;
   teacher: Pick<Teacher, "id" | "full_name">;
   section: Pick<Section, "id" | "name">;
-  classroom: Pick<Classroom, "id" | "name" | "capacity" | "room_type">;
+  classroom: Pick<Classroom, "id" | "name" | "capacity" | "room_type" | "floor" | "building">;
 };
 
 export type CourseOfferingView = CourseOffering & {

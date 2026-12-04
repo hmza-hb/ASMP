@@ -11,7 +11,7 @@ const CLASS_SELECT = `
   course:courses(id, code, title, course_type),
   teacher:teachers(id, full_name),
   section:sections(id, name),
-  classroom:classrooms(id, name, capacity, room_type)
+  classroom:classrooms(id, name, capacity, room_type, floor, building)
 `;
 
 export async function listTimetableVersions(workspaceId: string) {
@@ -52,9 +52,50 @@ export async function getPublishedVersion(workspaceId: string) {
   return (data ?? null) as TimetableVersion | null;
 }
 
+export async function countScheduledClasses(versionId: string) {
+  const supabase = await createServerSupabase();
+  const { count, error } = await supabase
+    .from("scheduled_classes")
+    .select("id", { count: "exact", head: true })
+    .eq("timetable_version_id", versionId)
+    .is("deleted_at", null);
+  throwIfError(error);
+  return count ?? 0;
+}
+
+export async function copyScheduledClasses(fromVersionId: string, toVersionId: string) {
+  if (fromVersionId === toVersionId) return 0;
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("scheduled_classes")
+    .select(
+      "course_offering_id, course_id, teacher_id, section_id, classroom_id, day_of_week, start_time, end_time, source, warning_codes",
+    )
+    .eq("timetable_version_id", fromVersionId)
+    .is("deleted_at", null);
+  throwIfError(error);
+  const rows = data ?? [];
+  if (rows.length === 0) return 0;
+  const { error: insertError } = await supabase.from("scheduled_classes").insert(
+    rows.map((row) => ({
+      ...row,
+      timetable_version_id: toVersionId,
+    })),
+  );
+  throwIfError(insertError);
+  return rows.length;
+}
+
 export async function ensureDraftVersion(workspaceId: string, actorId: string) {
   const existing = await getDraftVersion(workspaceId);
-  if (existing) return existing;
+  if (existing) {
+    const n = await countScheduledClasses(existing.id);
+    if (n === 0) {
+      const published = await getPublishedVersion(workspaceId);
+      if (published) await copyScheduledClasses(published.id, existing.id);
+    }
+    return existing;
+  }
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("timetable_versions")
@@ -67,14 +108,56 @@ export async function ensureDraftVersion(workspaceId: string, actorId: string) {
     .select("*")
     .single();
   throwIfError(error);
+  const draft = data as TimetableVersion;
+  const published = await getPublishedVersion(workspaceId);
+  if (published) await copyScheduledClasses(published.id, draft.id);
   await supabase.from("audit_logs").insert({
     workspace_id: workspaceId,
     actor_id: actorId,
     action: "create_draft_timetable",
     entity_type: "timetable_version",
-    entity_id: (data as TimetableVersion).id,
+    entity_id: draft.id,
   });
-  return data as TimetableVersion;
+  return draft;
+}
+
+export async function getDisplayTimetable(workspaceId: string) {
+  const [draft, published] = await Promise.all([
+    getDraftVersion(workspaceId),
+    getPublishedVersion(workspaceId),
+  ]);
+  const [draftClasses, publishedClasses] = await Promise.all([
+    draft ? listScheduledClasses(draft.id) : Promise.resolve([] as ScheduledClassView[]),
+    published ? listScheduledClasses(published.id) : Promise.resolve([] as ScheduledClassView[]),
+  ]);
+  if (draftClasses.length > 0) {
+    return { draft, published, classes: draftClasses, source: "draft" as const };
+  }
+  if (publishedClasses.length > 0) {
+    return { draft, published, classes: publishedClasses, source: "published" as const };
+  }
+  return { draft, published, classes: [] as ScheduledClassView[], source: "empty" as const };
+}
+
+export async function findPublishedWorkspaceSlug(departmentId: string) {
+  const supabase = await createServerSupabase();
+  const { data: versions, error } = await supabase
+    .from("timetable_versions")
+    .select("workspace_id")
+    .eq("status", "published")
+    .is("deleted_at", null);
+  throwIfError(error);
+  const ids = [...new Set((versions ?? []).map((row) => row.workspace_id as string))];
+  if (ids.length === 0) return null;
+  const { data: workspaces, error: workspaceError } = await supabase
+    .from("workspaces")
+    .select("slug")
+    .in("id", ids)
+    .eq("department_id", departmentId)
+    .is("deleted_at", null)
+    .order("name");
+  throwIfError(workspaceError);
+  return (workspaces?.[0]?.slug as string | undefined) ?? null;
 }
 
 export async function listScheduledClasses(versionId: string) {

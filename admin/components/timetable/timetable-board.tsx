@@ -1,5 +1,15 @@
 "use client";
 
+import {
+  AlertTriangleIcon,
+  BellIcon,
+  Building2Icon,
+  ListXIcon,
+  PrinterIcon,
+  Settings2Icon,
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -14,7 +24,6 @@ import { ConfirmButton } from "@/components/app/confirm-button";
 import { EmptyState } from "@/components/app/empty-state";
 import { Field } from "@/components/app/field";
 import { PageHeader } from "@/components/app/page-header";
-import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,8 +49,18 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { VersionSwitcher } from "@/components/timetable/version-switcher";
 import { DAY_NAMES } from "@/lib/data/catalogs";
-import { formatDay, formatSlotRange12h, hhmm } from "@/lib/format";
+import { formatDay, formatRange, formatSlotRange12h, hhmm } from "@/lib/format";
+import { versionKind } from "@/lib/timetable-versions";
 import { generateGridPeriods, generateTimeSlots, type TimeSlot } from "@/lib/scheduling/slots";
 import {
   TimetableGrid,
@@ -83,12 +102,18 @@ export function TimetableBoard({
   courses,
   openGenerate = false,
   initialFilters,
+  displaySource = "empty",
+  versions = [],
+  activeVersion = null,
 }: {
   slug: string;
   settings: WorkspaceSettings;
   draft: TimetableVersion | null;
   published: TimetableVersion | null;
+  versions?: TimetableVersion[];
+  activeVersion?: TimetableVersion | null;
   classes: ScheduledClassView[];
+  displaySource?: "draft" | "published" | "planned" | "empty";
   offerings: CourseOfferingView[];
   teachers: Teacher[];
   sections: Section[];
@@ -193,18 +218,100 @@ export function TimetableBoard({
     reasons?: string[];
   };
 
+  const [toolsOpen, setToolsOpen] = useState<
+    null | "clashes" | "unscheduled" | "warnings" | "teachers" | "rooms"
+  >(null);
+
   const displayDays = view === "daily" ? [day] : days;
+  const viewingKind = activeVersion ? versionKind(activeVersion.status) : displaySource;
+  const clashes = useMemo(() => findClashes(classes), [classes]);
+  const teacherLoads = useMemo(
+    () =>
+      resourceLoads(classes, (item) => ({ id: item.teacher_id, name: item.teacher.full_name })),
+    [classes],
+  );
+  const roomLoads = useMemo(
+    () =>
+      resourceLoads(classes, (item) => ({ id: item.classroom_id, name: item.classroom.name })),
+    [classes],
+  );
+  const unscheduled = generation.unscheduled ?? [];
+  const warnings = generation.reasons ?? [];
+
+  function openPrint() {
+    const params = new URLSearchParams();
+    if (activeVersion?.id) params.set("version", activeVersion.id);
+    params.set("auto", "1");
+    window.open(`/print/${slug}/timetable?${params.toString()}`, "_blank", "noopener,noreferrer");
+  }
 
   return (
     <div className="flex min-h-full flex-col">
       <PageHeader
         title="Timetable"
-        description="Draft allocations stay private until you publish."
+        description={
+          viewingKind === "published"
+            ? `${activeVersion?.label ?? "Live timetable"}. Filters apply to this published version.`
+            : viewingKind === "draft"
+              ? `${activeVersion?.label ?? "Draft timetable"}. Publish to replace the live version.`
+              : viewingKind === "planned"
+                ? `${activeVersion?.label ?? "Planned timetable"}. Previous or upcoming version.`
+                : "Draft allocations stay private until you publish."
+        }
         actions={
           <div className="flex items-center gap-2">
-            <StatusBadge tone={published ? "success" : draft ? "warning" : "neutral"}>
-              {published ? "Published version exists" : draft ? "Draft only" : "Empty"}
-            </StatusBadge>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Timetable tools"
+                  className="inline-flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-black shadow-none outline-none transition-transform duration-300 ease-linear hover:bg-transparent hover:text-black focus-visible:outline-none data-[state=open]:rotate-[60deg]"
+                >
+                  <SettingsIcon className="size-4 text-black" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-56">
+                <DropdownMenuLabel>Manage timetable</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => setToolsOpen("clashes")}>
+                  <AlertTriangleIcon />
+                  Clashes
+                  <span className="ml-auto text-[11px] text-muted-foreground">{clashes.length}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setToolsOpen("unscheduled")}>
+                  <ListXIcon />
+                  Unscheduled
+                  <span className="ml-auto text-[11px] text-muted-foreground">{unscheduled.length}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setToolsOpen("warnings")}>
+                  <BellIcon />
+                  Warnings
+                  <span className="ml-auto text-[11px] text-muted-foreground">{warnings.length}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setToolsOpen("teachers")}>
+                  <UsersIcon />
+                  Teacher load
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setToolsOpen("rooms")}>
+                  <Building2Icon />
+                  Room occupancy
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={openPrint}>
+                  <PrinterIcon />
+                  Print timetable
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(`/w/${slug}/settings`)}>
+                  <Settings2Icon />
+                  Working hours
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <VersionSwitcher
+              slug={slug}
+              versions={versions}
+              activeId={activeVersion?.id ?? null}
+            />
             <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
               Add class
             </Button>
@@ -228,6 +335,9 @@ export function TimetableBoard({
             >
               Publish
             </ConfirmButton>
+            <Button size="sm" variant="outline" onClick={openPrint}>
+              Print timetable
+            </Button>
           </div>
         }
       />
@@ -359,6 +469,87 @@ export function TimetableBoard({
           </ul>
         </div>
       ) : null}
+
+      <Sheet open={Boolean(toolsOpen)} onOpenChange={(open) => !open && setToolsOpen(null)}>
+        <SheetContent className="sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>
+              {toolsOpen === "clashes"
+                ? "Clashes"
+                : toolsOpen === "unscheduled"
+                  ? "Unscheduled classes"
+                  : toolsOpen === "teachers"
+                    ? "Teacher load"
+                    : toolsOpen === "rooms"
+                      ? "Room occupancy"
+                      : "Warnings"}
+            </SheetTitle>
+            <SheetDescription>
+              {toolsOpen === "clashes"
+                ? "Teacher, section, or room overlaps in this version."
+                : toolsOpen === "unscheduled"
+                  ? "Offerings that did not get a slot in the last generate."
+                  : toolsOpen === "teachers"
+                    ? "How many periods each teacher is assigned in this version."
+                    : toolsOpen === "rooms"
+                      ? "How many periods each room is booked in this version."
+                      : "Soft issues from the last generate."}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="grid gap-3 px-4 pb-6 text-[13px]">
+            {toolsOpen === "clashes" ? (
+              clashes.length === 0 ? (
+                <p className="text-muted-foreground">No clashes in this version.</p>
+              ) : (
+                clashes.map((item) => (
+                  <div key={item.id} className="rounded-md border border-border p-3">
+                    <p className="font-medium">{item.kinds.join(" + ")} clash</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {formatDay(item.dayOfWeek)} {formatRange(item.start, item.end)}
+                    </p>
+                    <p className="mt-2">{item.left}</p>
+                    <p>{item.right}</p>
+                  </div>
+                ))
+              )
+            ) : null}
+            {toolsOpen === "unscheduled" ? (
+              unscheduled.length === 0 ? (
+                <p className="text-muted-foreground">Nothing left unscheduled.</p>
+              ) : (
+                unscheduled.map((item) => (
+                  <div
+                    key={`${item.courseCode}-${item.sectionName}-${item.reason}`}
+                    className="rounded-md border border-border p-3"
+                  >
+                    <p className="font-medium">
+                      {item.courseCode} · {item.sectionName}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">{item.reason}</p>
+                  </div>
+                ))
+              )
+            ) : null}
+            {toolsOpen === "warnings" ? (
+              warnings.length === 0 ? (
+                <p className="text-muted-foreground">No warnings for this timetable.</p>
+              ) : (
+                warnings.map((reason) => (
+                  <p key={reason} className="rounded-md border border-border p-3">
+                    {reason}
+                  </p>
+                ))
+              )
+            ) : null}
+            {toolsOpen === "teachers" ? (
+              <LoadList rows={teacherLoads} empty="No teachers are scheduled in this version." />
+            ) : null}
+            {toolsOpen === "rooms" ? (
+              <LoadList rows={roomLoads} empty="No rooms are booked in this version." />
+            ) : null}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <ClassDetail
         selected={selected}
@@ -492,6 +683,102 @@ export function TimetableBoard({
       />
     </div>
   );
+}
+
+function resourceLoads(
+  classes: ScheduledClassView[],
+  pick: (item: ScheduledClassView) => { id: string; name: string },
+) {
+  const map = new Map<string, { name: string; total: number; byDay: Map<number, number> }>();
+  for (const item of classes) {
+    const { id, name } = pick(item);
+    const row = map.get(id) ?? { name, total: 0, byDay: new Map<number, number>() };
+    row.total += 1;
+    row.byDay.set(item.day_of_week, (row.byDay.get(item.day_of_week) ?? 0) + 1);
+    map.set(id, row);
+  }
+
+  return [...map.entries()]
+    .map(([id, row]) => {
+      let busiestDay = 1;
+      let busiestCount = 0;
+      for (const [day, count] of row.byDay) {
+        if (count > busiestCount) {
+          busiestDay = day;
+          busiestCount = count;
+        }
+      }
+      return {
+        id,
+        name: row.name,
+        total: row.total,
+        busiestDay: formatDay(busiestDay),
+        busiestCount,
+      };
+    })
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}
+
+function LoadList({
+  rows,
+  empty,
+}: {
+  rows: Array<{ id: string; name: string; total: number; busiestDay: string; busiestCount: number }>;
+  empty: string;
+}) {
+  if (rows.length === 0) {
+    return <p className="text-muted-foreground">{empty}</p>;
+  }
+  return (
+    <>
+      {rows.map((row) => (
+        <div key={row.id} className="rounded-md border border-border p-3">
+          <p className="font-medium">{row.name}</p>
+          <p className="mt-1 text-muted-foreground">
+            {row.total} {row.total === 1 ? "period" : "periods"} · busiest {row.busiestDay} ({row.busiestCount})
+          </p>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function findClashes(classes: ScheduledClassView[]) {
+  const clashes: Array<{
+    id: string;
+    kinds: string[];
+    dayOfWeek: number;
+    start: string;
+    end: string;
+    left: string;
+    right: string;
+  }> = [];
+
+  for (let i = 0; i < classes.length; i += 1) {
+    for (let j = i + 1; j < classes.length; j += 1) {
+      const a = classes[i]!;
+      const b = classes[j]!;
+      if (a.day_of_week !== b.day_of_week) continue;
+      if (!(hhmm(a.start_time) < hhmm(b.end_time) && hhmm(a.end_time) > hhmm(b.start_time))) continue;
+      const kinds = [
+        a.teacher_id === b.teacher_id ? "Teacher" : null,
+        a.section_id === b.section_id ? "Section" : null,
+        a.classroom_id === b.classroom_id ? "Room" : null,
+      ].filter(Boolean) as string[];
+      if (kinds.length === 0) continue;
+      clashes.push({
+        id: `${a.id}-${b.id}`,
+        kinds,
+        dayOfWeek: a.day_of_week,
+        start: a.start_time,
+        end: a.end_time,
+        left: `${a.course.title} · ${a.section.name.replace("·", "-")} · ${a.teacher.full_name} · ${a.classroom.name}`,
+        right: `${b.course.title} · ${b.section.name.replace("·", "-")} · ${b.teacher.full_name} · ${b.classroom.name}`,
+      });
+    }
+  }
+
+  return clashes;
 }
 
 function filterClasses(
@@ -630,6 +917,15 @@ function Meta({ label, value }: { label: string; value: string }) {
   );
 }
 
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="font-medium">{value}</p>
+    </div>
+  );
+}
+
 function unique(items: Array<{ id: string; label: string }>) {
   const map = new Map<string, string>();
   for (const item of items) map.set(item.id, item.label);
@@ -654,16 +950,19 @@ function ClassDetail({
           <SheetTitle>{selected?.course.title}</SheetTitle>
         </SheetHeader>
         {selected ? (
-          <div className="grid gap-2 px-4 text-[13px]">
-            <p>{selected.course.code}</p>
-            <p className="text-muted-foreground">
-              {formatDay(selected.day_of_week)}{" "}
-              {formatSlotRange12h(selected.start_time, selected.end_time)}
-            </p>
-            <p>Teacher: {selected.teacher.full_name}</p>
-            <p>Section: {selected.section.name}</p>
-            <p>Classroom: {selected.classroom.name}</p>
-            <p className="capitalize text-muted-foreground">Source: {selected.source}</p>
+          <div className="grid gap-3 px-4 text-[13px]">
+            <DetailRow
+              label="Type"
+              value={selected.course.course_type === "lab" ? "Lab" : "Lecture"}
+            />
+            <DetailRow
+              label="When"
+              value={`${formatDay(selected.day_of_week)} ${formatSlotRange12h(selected.start_time, selected.end_time)}`}
+            />
+            <DetailRow label="Teacher" value={selected.teacher.full_name} />
+            <DetailRow label="Class" value={selected.section.name.replace("·", "-")} />
+            <DetailRow label="Room" value={selected.classroom.name} />
+            <p className="text-[12px] text-muted-foreground">Code {selected.course.code}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={onEdit}>
                 Edit class
