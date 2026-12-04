@@ -3,11 +3,7 @@ import { listCourses } from "@/lib/db/courses";
 import { listEvents } from "@/lib/db/events";
 import { listSections } from "@/lib/db/sections";
 import { listTeacherAvailability, listTeachers } from "@/lib/db/teachers";
-import {
-  getDraftVersion,
-  listPublishedClassroomOccupancy,
-  listScheduledClasses,
-} from "@/lib/db/timetable";
+import { getDisplayTimetable, listPublishedClassroomOccupancy } from "@/lib/db/timetable";
 import type { ScheduledClass, WorkspaceWithRelations } from "@/types/database";
 
 export async function loadSchedulingContext(
@@ -19,19 +15,19 @@ export async function loadSchedulingContext(
     throw new Error("Workspace academic configuration is missing.");
   }
 
-  const [teachers, sections, classrooms, courses, events, draft] = await Promise.all([
+  const [teachers, sections, classrooms, courses, events, display] = await Promise.all([
     listTeachers(workspace.id),
     listSections(workspace.id),
     listClassrooms(workspace.institution_id),
     listCourses(workspace.id),
     listEvents(workspace.id, workspace.institution_id),
-    getDraftVersion(workspace.id),
+    getDisplayTimetable(workspace.id),
   ]);
 
-  const draftClasses = draft ? await listScheduledClasses(draft.id) : [];
+  const workspaceClasses = display.classes;
   const foreignOccupancy = await listPublishedClassroomOccupancy(workspace.id);
   const existing: ScheduledClass[] = [
-    ...draftClasses.filter((item) => item.id !== options?.excludeClassId),
+    ...workspaceClasses.filter((item) => item.id !== options?.excludeClassId),
     ...foreignOccupancy,
   ];
   const availability = await listTeacherAvailability(teachers.map((item) => item.id));
@@ -45,7 +41,7 @@ export async function loadSchedulingContext(
     events,
     availability,
     existing,
-    draft,
-    draftClasses,
+    draft: display.draft,
+    draftClasses: workspaceClasses,
   };
 }

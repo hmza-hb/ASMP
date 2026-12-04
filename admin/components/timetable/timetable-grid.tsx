@@ -14,6 +14,21 @@ const TYPE_TONE: Record<string, string> = {
   seminar: "bg-[#f3eef8] text-[#6b4ea0]",
 };
 
+const TYPE_LABEL: Record<string, string> = {
+  theory: "Lecture",
+  lab: "Lab",
+  practical: "Practical",
+  seminar: "Seminar",
+};
+
+function kindLabel(type: string) {
+  return TYPE_LABEL[type] ?? "Class";
+}
+
+function sectionLabel(name: string) {
+  return name.replace("·", "-");
+}
+
 const MAX_CLASSES_PER_SLOT = 8;
 
 export type SlotTarget = {
@@ -124,9 +139,11 @@ function PeriodRow({
       {days.map((day) => {
         const dayNumber = DAY_NAMES.indexOf(day as (typeof DAY_NAMES)[number]) + 1;
         const items = classes
-          .filter(
-            (item) => item.day_of_week === dayNumber && hhmm(item.start_time) === period.start,
-          )
+          .filter((item) => {
+            if (item.day_of_week !== dayNumber) return false;
+            const start = hhmm(item.start_time);
+            return start === period.start || (start > period.start && start < period.end);
+          })
           .sort((a, b) => a.course.code.localeCompare(b.course.code))
           .slice(0, MAX_CLASSES_PER_SLOT);
         return (
@@ -183,7 +200,7 @@ function SlotCell({
     <div
       role="presentation"
       className={cn(
-        "min-h-[8.5rem] border-b border-l border-border p-1 transition-colors",
+        "min-h-[10.5rem] border-b border-l border-border p-1.5 transition-colors",
         items.length === 0 && "cursor-default",
         isDropTarget && "bg-muted/25",
       )}
@@ -198,13 +215,14 @@ function SlotCell({
       }}
     >
       {items.length > 0 ? (
-        <div className="grid grid-cols-2 gap-1">
+        <div className={cn("grid gap-1.5", items.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
           {items.map((item) => (
             <ClassChip
               key={item.id}
               item={item}
               compactMeta={compactMeta}
               moving={movingClassId === item.id}
+              slotLabel={`${day} ${formatSlotRange12h(period.start, period.end)}`}
               onSelect={() => onSelectClass(item)}
             />
           ))}
@@ -218,23 +236,27 @@ function ClassChip({
   item,
   compactMeta,
   moving,
+  slotLabel,
   onSelect,
 }: {
   item: ScheduledClassView;
   compactMeta?: "teacher" | "room" | "section";
   moving: boolean;
+  slotLabel: string;
   onSelect: () => void;
 }) {
-  const meta =
-    compactMeta === "teacher"
-      ? item.teacher.full_name
-      : compactMeta === "room"
-        ? item.classroom.name
-        : item.section.name;
+  const lecture = item.course.title || item.course.code;
+  const teacher = item.teacher.full_name;
+  const section = sectionLabel(item.section.name);
+  const room = item.classroom.name;
+  const kind = kindLabel(item.course.course_type);
+  const summary = `${lecture} · ${kind}. Teacher ${teacher}. Class ${section} in ${room}. ${slotLabel}.`;
 
   return (
     <button
       type="button"
+      title={summary}
+      aria-label={summary}
       draggable={!moving}
       disabled={moving}
       onClick={(event) => {
@@ -249,16 +271,22 @@ function ClassChip({
         event.dataTransfer.setData("text/plain", item.id);
       }}
       className={cn(
-        "relative min-h-[2rem] w-full px-1 py-0.5 text-left focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none",
+        "relative w-full rounded-md px-2 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none",
         TYPE_TONE[item.course.course_type] ?? TYPE_TONE.theory,
         moving && "opacity-70",
       )}
     >
       {moving ? (
-        <Loader2Icon className="absolute top-1 right-1 size-3 animate-spin opacity-80" />
+        <Loader2Icon className="absolute top-1.5 right-1.5 size-3 animate-spin opacity-80" />
       ) : null}
-      <p className="truncate pr-3 text-[11px] font-medium leading-tight">{item.course.code}</p>
-      <p className="truncate text-[9px] leading-tight opacity-80">{meta}</p>
+      <p className="line-clamp-2 pr-4 text-[12px] font-semibold leading-snug">{lecture}</p>
+      <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wide opacity-70">{kind}</p>
+      {compactMeta !== "teacher" ? (
+        <p className="mt-1 truncate text-[11px] leading-tight opacity-90">{teacher}</p>
+      ) : null}
+      <p className="mt-0.5 truncate text-[11px] leading-tight opacity-90">
+        {compactMeta === "section" ? room : compactMeta === "room" ? `Section ${section}` : `Section ${section} · ${room}`}
+      </p>
     </button>
   );
 }

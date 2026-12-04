@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SetupScreen } from "@/components/app/setup-screen";
+import { findPublishedWorkspaceSlug } from "@/lib/db/timetable";
 import { listWorkspaces } from "@/lib/db/workspaces";
 import { getLastWorkspaceSlug } from "@/lib/session/dev-identity";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -16,7 +17,14 @@ export default async function HomePage() {
     if (workspaces.length === 0) {
       redirect("/onboarding");
     }
-    const match = workspaces.find((item) => item.slug === lastSlug) ?? workspaces[0];
+    const remembered = workspaces.find((item) => item.slug === lastSlug);
+    const publishedSlug = remembered
+      ? null
+      : await findPublishedWorkspaceSlug(workspaces[0]!.department_id);
+    const match =
+      remembered ??
+      workspaces.find((item) => item.slug === publishedSlug) ??
+      workspaces[0];
     redirect(`/w/${match.slug}`);
   } catch (error) {
     if (typeof error === "object" && error && "digest" in error) throw error;
